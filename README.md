@@ -2,25 +2,22 @@
 
 Python/PyVISA control for a Thorlabs ITC5225 laser current and temperature controller over USB.
 
-The program:
+The program runs an interactive workflow:
 
-1. Switches the laser output off.
-2. Selects laser constant-current mode.
-3. Sets and verifies a **0.078 A** current limit.
-4. Sets and verifies a **0.010 A** current setpoint.
-5. Sets and verifies a **25 °C** TEC temperature setpoint.
-6. Enables the TEC output.
-7. Waits until the measured temperature is within the TEC temperature protection window of 25 °C.
-8. Enables the laser output.
-9. Keeps the laser on for **10 s**.
-10. Switches both the laser and TEC outputs off.
+1. Lists the available USB VISA resources and asks which device to use.
+2. Sets and verifies a **25 °C** TEC temperature setpoint, enables the TEC output, and waits until the measured temperature is within the TEC temperature protection window.
+3. Asks for a **current limit** and a **current setpoint**, ensuring that the setpoint does not exceed the limit.
+4. Shows the configuration and asks for confirmation:
+   - **N** switches the laser and TEC outputs off and exits.
+   - **Y** applies the current values and enables the laser.
+5. Monitors the measured temperature and current every **5 s** until **Ctrl+C**, which switches the laser and TEC outputs off and exits.
 
 Current is set directly; there is no current ramp-up or ramp-down.
 
 ## Repository contents
 
 - `itc5225.py` — reusable PyVISA driver for the ITC5225.
-- `itc5225_cli.py` — command-line program and recovery/readback utilities.
+- `itc5225_cli.py` — interactive command-line program and recovery/readback utilities.
 - `doc/ITC5225_SCPI_Programmers_Reference_V1.1.116.html` — vendor SCPI command reference.
 
 ## Requirements
@@ -60,15 +57,16 @@ Example:
 USB0::0x1313::0x8281::M01299293::INSTR
 ```
 
-The program defaults to:
+The interactive run also lists the available devices and lets you select one by number. If no USB devices are found, it reports that and exits.
 
-```text
-USB0::0x1313::0x8281::M01299293::INSTR
-```
+If your instrument is not found:
 
-Use `--resource` if your serial number/resource differs.
+- Check the USB cable and power.
+- Check that the VISA backend is installed.
+- On Linux, check USB permissions/udev rules.
+- Close other software that may hold the VISA session.
 
-## Normal run
+## Interactive run
 
 ```bash
 python3 itc5225_cli.py
@@ -77,29 +75,54 @@ python3 itc5225_cli.py
 Example output:
 
 ```text
+Available VISA devices:
+  1. USB0::0x1313::0x8281::M01299293::INSTR
+Select a device [1-1] (empty to quit): 1
 Used device: Thorlabs,ITC5225,...,...
 Operating mode verified: CURR
-Current limit verified: 0.078000 A
-Current setpoint verified: 0.010000 A
 Temperature setpoint verified: 25.000 C
 TEC output is ON.
 Waiting for the TEC to reach the temperature setpoint...
   TEC temperature: 24.750 C (target 25.000 +/- 0.500 C)
 Temperature within accepted range: 24.750 C
-Laser output is ON. Keeping it on for 10 s...
-Measured LD current: 0.010000 A
+Current limit in ampere [0.078]: 0.078
+Current setpoint in ampere [0.01]: 0.010
+
+Configuration:
+  Current limit:     0.078000 A
+  Current setpoint:  0.010000 A
+  Temperature:       25.000 C
+  Laser mode:        constant current
+  TEC output:        ON
+
+Apply these settings and enable the laser? (Y/N): Y
+Current limit verified: 0.078000 A
+Current setpoint verified: 0.010000 A
+Laser output is ON.
+Monitoring every 5 s. Press Ctrl+C to stop.
+14:32:05  Temperature: 25.010 C  Current: 0.010000 A
+14:32:10  Temperature: 25.012 C  Current: 0.010000 A
+^C
+Ctrl+C received. Shutting down...
 Laser output is OFF.
 TEC output is OFF.
 ```
 
-Both outputs are switched off when the program exits, including on Ctrl+C or an error.
+Pressing Enter at a current prompt accepts the shown default. A setpoint greater than the limit is rejected and the values are asked again. Answering `N` at the confirmation prompt disables both outputs and exits without enabling the laser.
+
+Both outputs are switched off when the program exits, including on Ctrl+C, an error, or a rejected configuration.
+
+Use `--resource` to skip the interactive device selection:
+
+```bash
+python3 itc5225_cli.py --resource 'USB0::0x1313::0x8281::M01299293::INSTR'
+```
 
 ## Options
 
 | Option | Description |
 | --- | --- |
-| `--resource RESOURCE` | VISA resource string for the ITC5225. |
-| `--on-time SECONDS` | Time to keep the laser on. Default: `10`. |
+| `--resource RESOURCE` | VISA resource string; skips the interactive device selection. |
 | `--read` | Print current settings and measurements without changing anything. |
 | `--off` | Switch the laser and TEC outputs off and exit. |
 | `--list` | List USB VISA resources and exit. |
@@ -107,12 +130,15 @@ Both outputs are switched off when the program exits, including on Ctrl+C or an 
 
 `--read`, `--off`, and `--list` are mutually exclusive.
 
-Examples:
+Without `--resource`, `--read` lists the available devices and asks you to select one, just like the interactive run.
 
-```bash
-python3 itc5225_cli.py --on-time 30
-python3 itc5225_cli.py --resource 'USB0::0x1313::0x8281::M01299293::INSTR'
+`--off` uses the default resource:
+
+```text
+USB0::0x1313::0x8281::M01299293::INSTR
 ```
+
+Pass `--resource` to `--read` or `--off` if your serial number/resource differs.
 
 ## Read current state
 
@@ -120,11 +146,16 @@ python3 itc5225_cli.py --resource 'USB0::0x1313::0x8281::M01299293::INSTR'
 python3 itc5225_cli.py --read
 ```
 
-This only queries the instrument and does not change any state.
+This lists the available USB VISA resources, prompts for a device, and then queries it without changing any state. If no devices are found, it reports that and exits.
+
+To skip the selection prompt, pass `--resource`.
 
 Example:
 
 ```text
+Available VISA devices:
+  1. USB0::0x1313::0x8281::M01299293::INSTR
+Select a device [1-1] (empty to quit): 1
 Used device: Thorlabs,ITC5225,...,...
 Laser output: ON
 Laser mode: CURR
@@ -160,7 +191,9 @@ TEC output is OFF.
 
 ## Temperature stabilization
 
-The program uses the instrument's TEC temperature protection window as the acceptance range:
+The program always uses **25 °C**; the temperature is not configurable from the command line.
+
+It uses the instrument's TEC temperature protection window as the acceptance range:
 
 ```text
 SENSe2:TEMPerature:PROTection:WINDow?
@@ -182,20 +215,24 @@ Defaults:
 
 If the temperature does not settle within the timeout, the program raises an error and the shutdown block turns both outputs off.
 
+## Monitoring
+
+After confirmation, the laser is enabled and the program prints the measured TEC temperature and laser current every **5 s**. Monitoring continues until Ctrl+C. The shutdown path then switches the laser and TEC outputs off.
+
 ## Configuration
 
 Edit the constants at the top of `itc5225_cli.py`:
 
 | Constant | Default | Meaning |
 | --- | --- | --- |
-| `DEFAULT_RESOURCE` | `USB0::0x1313::0x8281::M01299293::INSTR` | Default VISA resource. |
-| `CURRENT_LIMIT_A` | `0.078` | Laser current limit in ampere. |
-| `CURRENT_SETPOINT_A` | `0.010` | Laser current setpoint in ampere. |
+| `DEFAULT_RESOURCE` | `USB0::0x1313::0x8281::M01299293::INSTR` | Default VISA resource for `--read`/`--off`. |
+| `CURRENT_LIMIT_A` | `0.078` | Default current limit prompt value in ampere. |
+| `CURRENT_SETPOINT_A` | `0.010` | Default current setpoint prompt value in ampere. |
 | `TEMPERATURE_C` | `25.0` | TEC temperature setpoint in °C. |
 | `TEMPERATURE_TIMEOUT_S` | `180.0` | Maximum temperature settling time. |
 | `TEMPERATURE_POLL_S` | `0.5` | Temperature polling interval. |
-| `TEMPERATURE_REPORT_INTERVAL_S` | `2.0` | Progress report interval. |
-| `ON_TIME_S` | `10.0` | Laser on time. |
+| `TEMPERATURE_REPORT_INTERVAL_S` | `2.0` | Temperature progress report interval. |
+| `MONITOR_INTERVAL_S` | `5.0` | Temperature/current monitoring interval. |
 
 Driver tolerances are defined near the top of `itc5225.py`:
 
@@ -234,9 +271,10 @@ The driver does not print anything; the CLI handles user-facing output.
 ## Safety notes
 
 - The laser output is enabled only after the current limit, current setpoint, TEC setpoint, and measured temperature have been verified.
+- A current setpoint greater than the current limit is rejected before anything is applied.
 - There is intentionally no current ramping. Setpoints are applied directly.
 - The TEC output is enabled before the laser output and switched off during shutdown.
-- Both outputs are switched off in the `finally` path.
+- Both outputs are switched off in the `finally` path, including on Ctrl+C.
 - If the process was killed or the terminal closed before cleanup, use `--off`.
 - Do not leave a laser unattended without appropriate hardware interlocks and safety measures.
 
@@ -250,7 +288,7 @@ Install NI-VISA or:
 python3 -m pip install pyvisa-py
 ```
 
-### `--list` shows no USB resources
+### No USB resources are listed
 
 - Check the USB cable and power.
 - Check that the VISA backend is installed.

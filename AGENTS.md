@@ -1,0 +1,91 @@
+# AGENTS.md
+
+Guidance for agents working on this repository.
+
+## Project purpose
+
+Python/PyVISA control for a Thorlabs ITC5225 laser current and temperature controller connected over USB. The repository contains a reusable SCPI driver (`itc5225.py`) and a command-line program (`itc5225_cli.py`).
+
+Layout:
+
+- `itc5225.py` — reusable `ITC5225` driver class and helper functions.
+- `itc5225_cli.py` — runnable setup/laser-on/laser-off sequence, `--read`, `--off`, and `--list`.
+- `doc/ITC5225_SCPI_Programmers_Reference_V1.1.116.html` — vendor SCPI reference used to implement the commands.
+
+## Instrument channels
+
+- LDC (laser diode controller) = channel **1**.
+- TEC (thermoelectric controller) = channel **2**.
+- Default USB resource: `USB0::0x1313::0x8281::M01299293::INSTR`.
+- Use the SCPI reference for command syntax. Commands are written in long form in the driver.
+
+## Behavior that must be preserved unless the user explicitly asks otherwise
+
+- **No current ramping.** The user explicitly decided that ramping up/down is not needed for this laser.
+  - Do not reintroduce `ramp_current`, `change_current`, or ramp-based shutdown.
+  - Current is changed directly with `set_current_setpoint()`; the limit with `set_current_limit()`.
+- Normal CLI sequence:
+  1. Switch laser output off.
+  2. Select LDC constant-current mode and verify it.
+  3. Set and verify current limit **0.078 A**.
+  4. Set and verify current setpoint **0.010 A**.
+  5. Set TEC temperature unit to Celsius, TEC mode to constant-temperature, and setpoint to **25 °C**.
+  6. Enable the TEC output and verify it is on.
+  7. Wait until the measured TEC temperature is within the TEC temperature protection window of 25 °C. Fall back to a 0.5 °C window if the instrument window is unavailable or non-positive. Default timeout: 180 s; poll interval: 0.5 s.
+  8. Verify no SCPI errors and that the TEC output is still on.
+  9. Enable the laser output and verify it is on.
+  10. Wait **10 s**.
+  11. In `finally`, switch the laser and TEC outputs off.
+- Temperature is hardcoded to **25 °C**. The user explicitly said not to expose a temperature CLI parameter for now.
+- `--read` is read-only: it must not change outputs, modes, setpoints, or units. It should print current settings and measurements.
+- `--off` is a recovery command. It switches **both** the laser and TEC outputs off, attempts both even if one fails, and is intended for use after a lost connection, Ctrl+C, closed terminal, or killed process.
+- `--read`, `--off`, and `--list` are mutually exclusive CLI actions.
+- The laser output is enabled only after settings are verified and the temperature is within the accepted range.
+- Always disable both outputs in shutdown paths. Ctrl+C already runs the `finally` block; `--off` covers cases where that did not run.
+
+## Validation and error handling
+
+- Current read-back tolerance: `DEFAULT_CURRENT_TOLERANCE_A = 1e-4` A (0.1 mA).
+- Temperature setpoint read-back tolerance: `DEFAULT_TEMPERATURE_TOLERANCE_C = 0.1` °C.
+- Set-point methods raise `ITC5225Error` if the read-back differs.
+- The SCPI error queue is drained with `SYSTem:ERRor?` and checked with `assert_no_errors()`.
+- `wait_for_temperature()` raises `ITC5225Error` on timeout with the last measurement in the message.
+- Keep per-field `--read` failures non-fatal; report `<unavailable: ...>` for that field and continue.
+
+## Measurement commands
+
+- Laser current setpoint: `SOURce1:CURRent?`
+- Laser current limit: `SOURce1:CURRent:LIMit?`
+- Measured laser current: `MEASure1:CURRent1?`
+- TEC temperature setpoint: `SOURce2:TEMPerature?`
+- Measured TEC temperature: `MEASure2:TEMPerature?`
+- TEC temperature protection window: `SENSe2:TEMPerature:PROTection:WINDow?`
+- Output states: `OUTPut1:STATe?` / `OUTPut2:STATe?`
+- Modes: `SOURce1:FUNCtion:MODE?` / `SOURce2:FUNCtion:MODE?`
+- Temperature unit: `UNIT2:TEMP?`
+
+## Implementation conventions
+
+- Keep the driver reusable: no printing in `itc5225.py`; printing belongs in the CLI.
+- Use type hints and existing exception types.
+- Put user-tunable CLI constants at the top of `itc5225_cli.py`.
+- Keep README usage in sync with actual CLI options and behavior.
+- Do not add generated files such as `__pycache__`, `.pyc`, or temporary test artifacts.
+- Do not commit or install packages into the user's environment without permission.
+
+## Environment and testing notes
+
+- The development environment is Anaconda Python 3.13.11 with PyVISA 1.16.2.
+- PyVISA alone is not sufficient: a VISA backend is required. The base environment previously reported no backend. Use NI-VISA or install `pyvisa-py`.
+- Code was exercised with mock instruments and with a temporary `pyvisa-py` backend plus a local TCP/IP SCPI simulator. No real ITC5225 hardware was available.
+- Real-hardware verification is still required for:
+  - exact USB resource string and permissions,
+  - instrument acceptance of every command and SCPI long form,
+  - actual read-back resolution,
+  - TEC protection-window behavior and settling time.
+- Useful commands:
+  - `python3 itc5225_cli.py --list`
+  - `python3 itc5225_cli.py --read`
+  - `python3 itc5225_cli.py --off`
+  - `python3 itc5225_cli.py`
+- There is currently no committed automated test suite. Do not claim real hardware was tested.

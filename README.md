@@ -57,7 +57,7 @@ Example:
 USB0::0x1313::0x8281::M01299293::INSTR
 ```
 
-The interactive run also lists the available devices and lets you select one by number. If no USB devices are found, it reports that and exits.
+The interactive run, `--read`, and `--off` also list the available devices and let you select one by number. If no USB devices are found, they report that and exit.
 
 If your instrument is not found:
 
@@ -130,15 +130,9 @@ python3 itc5225_cli.py --resource 'USB0::0x1313::0x8281::M01299293::INSTR'
 
 `--read`, `--off`, and `--list` are mutually exclusive.
 
-Without `--resource`, `--read` lists the available devices and asks you to select one, just like the interactive run.
+Without `--resource`, `--read` and `--off` list the available devices and ask you to select one, just like the interactive run.
 
-`--off` uses the default resource:
-
-```text
-USB0::0x1313::0x8281::M01299293::INSTR
-```
-
-Pass `--resource` to `--read` or `--off` if your serial number/resource differs.
+Pass `--resource` to `--read` or `--off` if your serial number/resource differs or to skip the selection prompt.
 
 ## Read current state
 
@@ -178,13 +172,16 @@ If an individual value cannot be read, that field is printed as `<unavailable: .
 python3 itc5225_cli.py --off
 ```
 
-This switches **both** the laser and TEC outputs off and verifies each state. It attempts both outputs even if one fails, then reports any SCPI errors.
+This lists the available USB VISA resources, prompts for a device, and switches **both** the laser and TEC outputs off. It verifies each state, attempts both outputs even if one fails, then reports any SCPI errors. If no devices are found, it reports that and exits.
 
-Use this after a lost connection, a closed terminal, a killed process, or any case where the normal shutdown did not run. Once the USB connection is available again, run `--off` to force the safe state.
+Use this after a lost connection, a closed terminal, a killed process, or any case where the normal shutdown did not run. Once the USB connection is available again, run `--off` to force the safe state. To skip the selection prompt, pass `--resource`.
 
 Example:
 
 ```text
+Available VISA devices:
+  1. USB0::0x1313::0x8281::M01299293::INSTR
+Select a device [1-1] (empty to quit): 1
 Laser output is OFF.
 TEC output is OFF.
 ```
@@ -225,7 +222,6 @@ Edit the constants at the top of `itc5225_cli.py`:
 
 | Constant | Default | Meaning |
 | --- | --- | --- |
-| `DEFAULT_RESOURCE` | `USB0::0x1313::0x8281::M01299293::INSTR` | Default VISA resource for `--read`/`--off`. |
 | `CURRENT_LIMIT_A` | `0.078` | Default current limit prompt value in ampere. |
 | `CURRENT_SETPOINT_A` | `0.010` | Default current setpoint prompt value in ampere. |
 | `TEMPERATURE_C` | `25.0` | TEC temperature setpoint in °C. |

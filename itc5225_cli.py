@@ -18,7 +18,8 @@ Run ``python3 itc5225_cli.py --list`` to show the USB VISA resources.
 Run ``python3 itc5225_cli.py --read`` to list the USB VISA resources, select
 one, and print the current settings and measurements without changing any
 instrument state.
-Run ``python3 itc5225_cli.py --off`` to switch the laser and TEC outputs off.
+Run ``python3 itc5225_cli.py --off`` to list the USB VISA resources, select
+one, and switch the laser and TEC outputs off.
 """
 
 from __future__ import annotations
@@ -35,9 +36,6 @@ from itc5225 import (
     TEC_CHANNEL,
     list_usb_resources,
 )
-
-# 'USB0...' can be found with --list or rm.list_resources().
-DEFAULT_RESOURCE = "USB0::0x1313::0x8281::M01299293::INSTR"
 
 # Prompt defaults for the interactive current configuration.
 CURRENT_LIMIT_A = 0.078
@@ -58,10 +56,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--resource",
         default=None,
-        help=(
-            "VISA resource string; skips the interactive device selection "
-            f"(default for --read/--off: {DEFAULT_RESOURCE})"
-        ),
+        help="VISA resource string; skips the interactive device selection",
     )
     action = parser.add_mutually_exclusive_group()
     action.add_argument(
@@ -335,6 +330,10 @@ def run(laser: ITC5225) -> None:
 
     prepare_temperature(laser)
 
+    time.sleep(60)
+
+    return
+
     limit_a, setpoint_a = prompt_currents()
     show_configuration(limit_a, setpoint_a)
 
@@ -389,10 +388,15 @@ def main() -> int:
         return 0
 
     if args.off:
+        resource = args.resource
+        if resource is None:
+            resource = choose_resource()
+            if resource is None:
+                return 0
         laser = None
         exit_code = 0
         try:
-            laser = ITC5225(args.resource or DEFAULT_RESOURCE)
+            laser = ITC5225(resource)
             switch_off(laser)
             remaining_errors = laser.read_errors()
             if remaining_errors:

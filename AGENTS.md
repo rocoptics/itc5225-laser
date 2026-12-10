@@ -16,7 +16,7 @@ Layout:
 
 - LDC (laser diode controller) = channel **1**.
 - TEC (thermoelectric controller) = channel **2**.
-- Default USB resource: `USB0::0x1313::0x8281::M01299293::INSTR`.
+- Example USB resource: `USB0::0x1313::0x8281::M01299293::INSTR`.
 - Use the SCPI reference for command syntax. Commands are written in long form in the driver.
 
 ## Behavior that must be preserved unless the user explicitly asks otherwise
@@ -48,7 +48,7 @@ Layout:
   (0.078) and `CURRENT_SETPOINT_A` (0.010) are only prompt defaults. There is
   no `--on-time` option anymore.
 - `--read` is read-only: it must not change outputs, modes, setpoints, or units. It lists the available USB devices, prompts for a selection, and prints current settings and measurements. Pass `--resource` to skip the prompt.
-- `--off` is a recovery command. It switches **both** the laser and TEC outputs off, attempts both even if one fails, and is intended for use after a lost connection, Ctrl+C, closed terminal, or killed process.
+- `--off` is a recovery command. It lists the available USB devices, prompts for a selection, switches **both** the laser and TEC outputs off, attempts both even if one fails, and is intended for use after a lost connection, Ctrl+C, closed terminal, or killed process. Pass `--resource` to skip the prompt.
 - `--read`, `--off`, and `--list` are mutually exclusive CLI actions.
 - The laser output is enabled only after settings are verified and the temperature is within the accepted range.
 - Always disable both outputs in shutdown paths. Ctrl+C already runs the `finally` block; `--off` covers cases where that did not run.

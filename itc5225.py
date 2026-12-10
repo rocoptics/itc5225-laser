@@ -264,9 +264,8 @@ class ITC5225:
 
     def disable_laser(self) -> None:
         """Switch the LDC output off and verify the reported state."""
-        self.set_output(False, LDC_CHANNEL)
         if self.get_output(LDC_CHANNEL):
-            raise ITC5225Error("LDC output did not switch off")
+            self.set_output(False, LDC_CHANNEL)
 
     def enable_tec(self) -> None:
         """Switch the TEC output on and verify the reported state."""

@@ -39,13 +39,15 @@ Layout:
      180 s; poll interval: 0.5 s.
   7. Verify no SCPI errors and that the TEC output is still on.
   8. Read and display the current limit without changing it, then prompt for
-     a current setpoint, rejecting any setpoint greater than that limit.
+     a current setpoint (rejecting any setpoint greater than that limit) and
+     a laser on time in seconds.
   9. Show the configuration and ask for confirmation. **N** switches the
      laser off and exits; **Y** applies the current setpoint and enables
      the laser. Read `OUTPut1:DELay?`, wait that delay plus a safety margin,
      then verify the output state.
- 10. Monitor the measured temperature and current every **5 s** until
-     Ctrl+C, which switches the laser off and exits. The TEC output stays on.
+ 10. Monitor the measured temperature and current every **2 s** for the
+     requested on time. When the timer expires or Ctrl+C is pressed, switch
+     the laser off and exit. The TEC output stays on.
 - Temperature is hardcoded to **25 °C**. The user explicitly said not to expose a temperature CLI parameter for now.
 - The current limit is read from the instrument and displayed, but never
   written by the CLI. The current setpoint prompt uses `CURRENT_SETPOINT_A`

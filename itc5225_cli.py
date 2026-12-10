@@ -7,12 +7,13 @@ Sequence:
      output, and wait until the measured temperature is within the TEC
      temperature protection window of the setpoint.
   3. Show the current limit without changing it, then ask for a current
-     setpoint that does not exceed that limit.
+     setpoint that does not exceed that limit and a laser on time.
   4. Show the configuration and ask for confirmation. Answering "N" switches
      the laser off and exits. Answering "Y" applies the current setpoint and
      enables the laser output.
-  5. Monitor the measured temperature and current every 5 s until Ctrl+C,
-     which switches the laser off and exits. The TEC output is left on.
+  5. Monitor the measured temperature and current every 2 s for the requested
+     on time. Ctrl+C ends the run early. In both cases the laser is switched
+     off and the TEC output is left on.
 
 Run ``python3 itc5225_cli.py --list`` to show the USB VISA resources.
 Run ``python3 itc5225_cli.py --read`` to list the USB VISA resources, select
@@ -37,13 +38,14 @@ from itc5225 import (
     list_usb_resources,
 )
 
-# Prompt default for the interactive current configuration.
+# Prompt defaults for the interactive configuration.
 CURRENT_SETPOINT_A = 0.010
+DEFAULT_ON_TIME_S = 10.0
 TEMPERATURE_C = 25.0
 TEMPERATURE_TIMEOUT_S = 180.0
 TEMPERATURE_POLL_S = 0.5
 TEMPERATURE_REPORT_INTERVAL_S = 2.0
-MONITOR_INTERVAL_S = 5.0
+MONITOR_INTERVAL_S = 2.0
 
 
 class UserAbort(Exception):
@@ -301,20 +303,27 @@ def prepare_temperature(laser: ITC5225) -> None:
         raise ITC5225Error("TEC output switched off while waiting for temperature")
 
 
-def show_configuration(limit_a: float, setpoint_a: float) -> None:
+def show_configuration(
+    limit_a: float, setpoint_a: float, on_time_s: float
+) -> None:
     print()
     print("Configuration:")
     print(f"  Current limit:     {limit_a:.6f} A (not changed)")
     print(f"  Current setpoint:  {setpoint_a:.6f} A")
     print(f"  Temperature:       {TEMPERATURE_C:.3f} C")
+    print(f"  Laser on time:     {on_time_s:g} s")
     print("  Laser mode:        constant current")
     print("  TEC output:        ON")
     print()
 
 
-def monitor(laser: ITC5225) -> None:
-    """Print measured temperature and current until interrupted."""
-    print(f"Monitoring every {MONITOR_INTERVAL_S:g} s. Press Ctrl+C to stop.")
+def monitor(laser: ITC5225, duration_s: float) -> None:
+    """Print measured temperature and current for *duration_s* seconds."""
+    print(
+        f"Monitoring every {MONITOR_INTERVAL_S:g} s for {duration_s:g} s. "
+        "Press Ctrl+C to stop."
+    )
+    deadline = time.monotonic() + duration_s
     while True:
         measured_temperature = laser.measure_temperature()
         measured_current = laser.measure_ld_current()
@@ -323,7 +332,10 @@ def monitor(laser: ITC5225) -> None:
             f"{timestamp}  Temperature: {measured_temperature:.3f} C  "
             f"Current: {measured_current:.6f} A"
         )
-        time.sleep(MONITOR_INTERVAL_S)
+        remaining_s = deadline - time.monotonic()
+        if remaining_s <= 0:
+            return
+        time.sleep(min(MONITOR_INTERVAL_S, remaining_s))
 
 
 def run(laser: ITC5225) -> None:
@@ -334,7 +346,12 @@ def run(laser: ITC5225) -> None:
     limit_a = laser.get_current_limit()
     print(f"Current limit (not changed): {limit_a:.6f} A")
     setpoint_a = prompt_current_setpoint(limit_a)
-    show_configuration(limit_a, setpoint_a)
+    on_time_s = prompt_float(
+        "Laser on time in seconds",
+        default=DEFAULT_ON_TIME_S,
+        allow_zero=False,
+    )
+    show_configuration(limit_a, setpoint_a, on_time_s)
 
     if not confirm("Confirm these settings and enable the laser? (Y/N): "):
         print("Not confirmed; switching everything off.")
@@ -350,7 +367,7 @@ def run(laser: ITC5225) -> None:
     laser.enable_laser()
     print("Laser output is ON.")
 
-    monitor(laser)
+    monitor(laser, on_time_s)
 
 
 def main() -> int:

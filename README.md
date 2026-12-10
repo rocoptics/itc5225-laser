@@ -6,11 +6,11 @@ The program runs an interactive workflow:
 
 1. Lists the available USB VISA resources and asks which device to use.
 2. Leaves the TEC output on if it is already enabled, otherwise turns it on. Sets and verifies a **25 °C** TEC temperature setpoint and waits until the measured temperature is within the TEC temperature protection window.
-3. Shows the configured **current limit without changing it**, then asks for a **current setpoint** that does not exceed that limit.
+3. Shows the configured **current limit without changing it**, then asks for a **current setpoint** that does not exceed that limit and a **laser on time** in seconds.
 4. Shows the configuration and asks for confirmation:
    - **N** switches the laser off and exits. The TEC output is left on.
    - **Y** applies the current setpoint and enables the laser. The current limit is not changed.
-5. Monitors the measured temperature and current every **5 s** until **Ctrl+C**, which switches the laser off and exits. The TEC output is left on.
+5. Monitors the measured temperature and current every **2 s** for the requested on time. When the timer expires, or on **Ctrl+C**, the laser is switched off and the program exits. The TEC output is left on.
 
 Current is set directly; there is no current ramp-up or ramp-down.
 
@@ -87,28 +87,30 @@ Waiting for the TEC to reach the temperature setpoint...
 Temperature within accepted range: 24.750 C
 Current limit (not changed): 0.078000 A
 Current setpoint in ampere [0.01]: 0.010
+Laser on time in seconds [10]: 10
 
 Configuration:
   Current limit:     0.078000 A (not changed)
   Current setpoint:  0.010000 A
   Temperature:       25.000 C
+  Laser on time:     10 s
   Laser mode:        constant current
   TEC output:        ON
 
-Apply these settings and enable the laser? (Y/N): Y
+Confirm these settings and enable the laser? (Y/N): Y
 Current setpoint verified: 0.010000 A
 Laser output is ON.
-Monitoring every 5 s. Press Ctrl+C to stop.
+Monitoring every 2 s for 10 s. Press Ctrl+C to stop.
 14:32:05  Temperature: 25.010 C  Current: 0.010000 A
-14:32:10  Temperature: 25.012 C  Current: 0.010000 A
-^C
-Ctrl+C received. Shutting down...
+14:32:07  Temperature: 25.012 C  Current: 0.010000 A
+14:32:09  Temperature: 25.011 C  Current: 0.010000 A
+...
 Laser output is OFF.
 ```
 
 The TEC output remains on after the program exits. Use `--off` to switch both outputs off.
 
-Pressing Enter at the current setpoint prompt accepts the shown default. A setpoint greater than the configured current limit is rejected and the setpoint is asked again. The current setpoint is not written if the instrument already reports the same value.
+Pressing Enter at the current setpoint or on-time prompt accepts the shown default. A setpoint greater than the configured current limit is rejected and the setpoint is asked again. The current setpoint is not written if the instrument already reports the same value.
 
 The TEC operating mode is not queried or changed via SCPI on this firmware. Verify Constant Temperature mode on the front panel.
 
@@ -217,7 +219,7 @@ If the temperature does not settle within the timeout, the program raises an err
 
 ## Monitoring
 
-After confirmation, the laser is enabled and the program prints the measured TEC temperature and laser current every **5 s**. Monitoring continues until Ctrl+C. The shutdown path then switches the laser and TEC outputs off.
+After confirmation, the laser is enabled and the program prints the measured TEC temperature and laser current every **2 s**. Monitoring stops after the requested laser on time or on Ctrl+C. The shutdown path switches the laser off and leaves the TEC output on.
 
 ## Configuration
 
@@ -226,11 +228,12 @@ Edit the constants at the top of `itc5225_cli.py`:
 | Constant | Default | Meaning |
 | --- | --- | --- |
 | `CURRENT_SETPOINT_A` | `0.010` | Default current setpoint prompt value in ampere. |
+| `DEFAULT_ON_TIME_S` | `10.0` | Default laser on-time prompt value in seconds. |
 | `TEMPERATURE_C` | `25.0` | TEC temperature setpoint in °C. |
 | `TEMPERATURE_TIMEOUT_S` | `180.0` | Maximum temperature settling time. |
 | `TEMPERATURE_POLL_S` | `0.5` | Temperature polling interval. |
 | `TEMPERATURE_REPORT_INTERVAL_S` | `2.0` | Temperature progress report interval. |
-| `MONITOR_INTERVAL_S` | `5.0` | Temperature/current monitoring interval. |
+| `MONITOR_INTERVAL_S` | `2.0` | Temperature/current monitoring interval. |
 
 Driver tolerances are defined near the top of `itc5225.py`:
 

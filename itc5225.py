@@ -116,7 +116,15 @@ class ITC5225:
     def set_current_limit(
         self, amps: float, tolerance: float = DEFAULT_CURRENT_TOLERANCE_A
     ) -> float:
-        """Set and read back the LDC current limit in ampere."""
+        """Set and read back the LDC current limit in ampere.
+
+        If the current limit already matches within *tolerance*, it is not
+        written again.
+        """
+        measured = self.get_current_limit()
+        if abs(measured - amps) <= tolerance:
+            return measured
+
         self._write(f"SOURce{LDC_CHANNEL}:CURRent:LIMit {amps:.6f}")
         measured = self.get_current_limit()
         validate_readback("current limit", amps, measured, tolerance)
@@ -129,7 +137,15 @@ class ITC5225:
     def set_current_setpoint(
         self, amps: float, tolerance: float = DEFAULT_CURRENT_TOLERANCE_A
     ) -> float:
-        """Set and read back the LDC constant-current setpoint in ampere."""
+        """Set and read back the LDC constant-current setpoint in ampere.
+
+        If the current setpoint already matches within *tolerance*, it is not
+        written again.
+        """
+        measured = self.get_current_setpoint()
+        if abs(measured - amps) <= tolerance:
+            return measured
+
         self._write(f"SOURce{LDC_CHANNEL}:CURRent {amps:.6f}")
         measured = self.get_current_setpoint()
         validate_readback("current setpoint", amps, measured, tolerance)
@@ -210,18 +226,28 @@ class ITC5225:
         """Set and read back the TEC temperature setpoint in degrees Celsius.
 
         The temperature unit is set to Celsius so the value is unambiguous.
+        If the setpoint already matches within *tolerance* and the unit is
+        already Celsius, neither value is written again.
+
         The TEC operating mode is not queried or changed by this method;
         verify that the controller is in Constant Temperature mode before
         enabling the TEC output.
 
         The TEC output state is not changed by this method.
         """
-        self._write(f"UNIT{TEC_CHANNEL}:TEMP C")
         unit = self.get_temperature_unit()
         if not unit.startswith("C"):
-            raise ITC5225Error(
-                f"Could not select Celsius as the temperature unit (read back {unit!r})"
-            )
+            self._write(f"UNIT{TEC_CHANNEL}:TEMP C")
+            unit = self.get_temperature_unit()
+            if not unit.startswith("C"):
+                raise ITC5225Error(
+                    "Could not select Celsius as the temperature unit "
+                    f"(read back {unit!r})"
+                )
+
+        measured = self.get_temperature_setpoint()
+        if abs(measured - celsius) <= tolerance:
+            return measured
 
         self._write(f"SOURce{TEC_CHANNEL}:TEMPerature {celsius:.3f}")
         measured = self.get_temperature_setpoint()

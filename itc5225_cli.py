@@ -6,10 +6,10 @@ Sequence:
   2. Set and verify the TEC temperature setpoint at 25 degC, enable the TEC
      output, and wait until the measured temperature is within the TEC
      temperature protection window of the setpoint.
-  3. Ask for a current limit and a current setpoint, ensuring that the
-     setpoint does not exceed the limit.
+  3. Show the current limit without changing it, then ask for a current
+     setpoint that does not exceed that limit.
   4. Show the configuration and ask for confirmation. Answering "N" switches
-     the outputs off and exits. Answering "Y" applies the current values and
+     the outputs off and exits. Answering "Y" applies the current setpoint and
      enables the laser output.
   5. Monitor the measured temperature and current every 5 s until Ctrl+C,
      which switches the laser and TEC outputs off and exits.
@@ -37,8 +37,7 @@ from itc5225 import (
     list_usb_resources,
 )
 
-# Prompt defaults for the interactive current configuration.
-CURRENT_LIMIT_A = 0.078
+# Prompt default for the interactive current configuration.
 CURRENT_SETPOINT_A = 0.010
 TEMPERATURE_C = 25.0
 TEMPERATURE_TIMEOUT_S = 180.0
@@ -220,23 +219,18 @@ def prompt_float(
         return value
 
 
-def prompt_currents() -> tuple[float, float]:
-    """Ask for a current limit and a setpoint that does not exceed it."""
+def prompt_current_setpoint(limit_a: float) -> float:
+    """Ask for a current setpoint that does not exceed *limit_a*."""
     while True:
-        limit_a = prompt_float(
-            "Current limit in ampere",
-            default=CURRENT_LIMIT_A,
-            allow_zero=False,
-        )
         setpoint_a = prompt_float(
             "Current setpoint in ampere",
             default=CURRENT_SETPOINT_A,
         )
         if setpoint_a <= limit_a:
-            return limit_a, setpoint_a
+            return setpoint_a
         print(
-            f"ERROR: setpoint {setpoint_a:.6f} A exceeds the limit "
-            f"{limit_a:.6f} A. Please enter the values again."
+            f"ERROR: setpoint {setpoint_a:.6f} A exceeds the current limit "
+            f"{limit_a:.6f} A."
         )
 
 
@@ -304,7 +298,7 @@ def prepare_temperature(laser: ITC5225) -> None:
 def show_configuration(limit_a: float, setpoint_a: float) -> None:
     print()
     print("Configuration:")
-    print(f"  Current limit:     {limit_a:.6f} A")
+    print(f"  Current limit:     {limit_a:.6f} A (not changed)")
     print(f"  Current setpoint:  {setpoint_a:.6f} A")
     print(f"  Temperature:       {TEMPERATURE_C:.3f} C")
     print("  Laser mode:        constant current")
@@ -331,15 +325,14 @@ def run(laser: ITC5225) -> None:
 
     prepare_temperature(laser)
 
-    limit_a, setpoint_a = prompt_currents()
+    limit_a = laser.get_current_limit()
+    print(f"Current limit (not changed): {limit_a:.6f} A")
+    setpoint_a = prompt_current_setpoint(limit_a)
     show_configuration(limit_a, setpoint_a)
 
     if not confirm("Apply these settings and enable the laser? (Y/N): "):
         print("Not confirmed; switching everything off.")
         return
-
-    limit = laser.set_current_limit(limit_a)
-    print(f"Current limit verified: {limit:.6f} A")
 
     setpoint = laser.set_current_setpoint(setpoint_a)
     print(f"Current setpoint verified: {setpoint:.6f} A")

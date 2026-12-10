@@ -6,10 +6,10 @@ The program runs an interactive workflow:
 
 1. Lists the available USB VISA resources and asks which device to use.
 2. Sets and verifies a **25 °C** TEC temperature setpoint, enables the TEC output, and waits until the measured temperature is within the TEC temperature protection window.
-3. Asks for a **current limit** and a **current setpoint**, ensuring that the setpoint does not exceed the limit.
+3. Shows the configured **current limit without changing it**, then asks for a **current setpoint** that does not exceed that limit.
 4. Shows the configuration and asks for confirmation:
    - **N** switches the laser and TEC outputs off and exits.
-   - **Y** applies the current values and enables the laser.
+   - **Y** applies the current setpoint and enables the laser. The current limit is not changed.
 5. Monitors the measured temperature and current every **5 s** until **Ctrl+C**, which switches the laser and TEC outputs off and exits.
 
 Current is set directly; there is no current ramp-up or ramp-down.
@@ -81,23 +81,21 @@ Select a device [1-1] (empty to quit): 1
 Used device: Thorlabs,ITC5225,...,...
 Operating mode verified: CURR
 Temperature setpoint verified: 25.000 C
-The TEC operating mode is not read remotely. Verify the front panel shows Constant Temperature, then continue (Y/N): Y
 TEC output is ON.
 Waiting for the TEC to reach the temperature setpoint...
   TEC temperature: 24.750 C (target 25.000 +/- 0.500 C)
 Temperature within accepted range: 24.750 C
-Current limit in ampere [0.078]: 0.078
+Current limit (not changed): 0.078000 A
 Current setpoint in ampere [0.01]: 0.010
 
 Configuration:
-  Current limit:     0.078000 A
+  Current limit:     0.078000 A (not changed)
   Current setpoint:  0.010000 A
   Temperature:       25.000 C
   Laser mode:        constant current
   TEC output:        ON
 
 Apply these settings and enable the laser? (Y/N): Y
-Current limit verified: 0.078000 A
 Current setpoint verified: 0.010000 A
 Laser output is ON.
 Monitoring every 5 s. Press Ctrl+C to stop.
@@ -109,9 +107,9 @@ Laser output is OFF.
 TEC output is OFF.
 ```
 
-Pressing Enter at a current prompt accepts the shown default. A setpoint greater than the limit is rejected and the values are asked again. Answering `N` at the confirmation prompt disables both outputs and exits without enabling the laser.
+Pressing Enter at the current setpoint prompt accepts the shown default. A setpoint greater than the configured current limit is rejected and the setpoint is asked again. The current setpoint is not written if the instrument already reports the same value.
 
-The TEC operating mode is not queried or changed via SCPI on this firmware. Before enabling the TEC, the program asks you to verify on the front panel that the controller is in Constant Temperature mode. Answering `N` aborts and switches both outputs off.
+The TEC operating mode is not queried or changed via SCPI on this firmware. Verify Constant Temperature mode on the front panel.
 
 Both outputs are switched off when the program exits, including on Ctrl+C, an error, or a rejected configuration.
 
@@ -226,7 +224,6 @@ Edit the constants at the top of `itc5225_cli.py`:
 
 | Constant | Default | Meaning |
 | --- | --- | --- |
-| `CURRENT_LIMIT_A` | `0.078` | Default current limit prompt value in ampere. |
 | `CURRENT_SETPOINT_A` | `0.010` | Default current setpoint prompt value in ampere. |
 | `TEMPERATURE_C` | `25.0` | TEC temperature setpoint in °C. |
 | `TEMPERATURE_TIMEOUT_S` | `180.0` | Maximum temperature settling time. |
@@ -251,7 +248,7 @@ try:
     print(laser.idn())
 
     laser.set_current_mode()
-    laser.set_current_limit(0.078)
+    print("Current limit:", laser.get_current_limit())
     laser.set_current_setpoint(0.010)
 
     laser.set_temperature(25.0)
@@ -270,8 +267,8 @@ The driver does not print anything; the CLI handles user-facing output.
 
 ## Safety notes
 
-- The laser output is enabled only after the current limit, current setpoint, TEC setpoint, and measured temperature have been verified.
-- A current setpoint greater than the current limit is rejected before anything is applied.
+- The laser output is enabled only after the current setpoint, TEC setpoint, and measured temperature have been verified. The current limit is read and displayed but is not changed by the program.
+- A current setpoint greater than the configured current limit is rejected before anything is applied.
 - There is intentionally no current ramping. Setpoints are applied directly.
 - The TEC output is enabled before the laser output and switched off during shutdown.
 - Both outputs are switched off in the `finally` path, including on Ctrl+C.

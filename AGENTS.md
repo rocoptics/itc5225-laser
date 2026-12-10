@@ -23,34 +23,36 @@ Layout:
 
 - **No current ramping.** The user explicitly decided that ramping up/down is not needed for this laser.
   - Do not reintroduce `ramp_current`, `change_current`, or ramp-based shutdown.
-  - Current is changed directly with `set_current_setpoint()`; the limit with `set_current_limit()`.
+  - Current is changed directly with `set_current_setpoint()`. The CLI does not change the current limit.
 - Normal CLI sequence (interactive):
   1. List the available USB VISA resources and let the user select one by
      number. If none are available, report it and exit.
   2. Switch laser output off.
   3. Select LDC constant-current mode and verify it.
   4. Set the TEC temperature unit to Celsius and the setpoint to **25 °C**.
-  5. Ask the user to verify on the front panel that the TEC is in Constant
-     Temperature mode, then enable the TEC output and verify it is on.
+  5. Verify on the front panel that the TEC is in Constant Temperature mode,
+     then enable the TEC output and verify it is on.
   6. Wait until the measured TEC temperature is within the TEC temperature
      protection window of 25 °C. Fall back to a 0.5 °C window if the
      instrument window is unavailable or non-positive. Default timeout:
      180 s; poll interval: 0.5 s.
   7. Verify no SCPI errors and that the TEC output is still on.
-  8. Prompt for a current limit and a current setpoint, rejecting any
-     setpoint greater than the limit.
+  8. Read and display the current limit without changing it, then prompt for
+     a current setpoint, rejecting any setpoint greater than that limit.
   9. Show the configuration and ask for confirmation. **N** switches both
-     outputs off and exits; **Y** applies the currents and enables the laser.
+     outputs off and exits; **Y** applies the current setpoint and enables
+     the laser.
  10. Monitor the measured temperature and current every **5 s** until
      Ctrl+C, which switches both outputs off and exits.
 - Temperature is hardcoded to **25 °C**. The user explicitly said not to expose a temperature CLI parameter for now.
-- Current values are prompted interactively; the constants `CURRENT_LIMIT_A`
-  (0.078) and `CURRENT_SETPOINT_A` (0.010) are only prompt defaults. There is
-  no `--on-time` option anymore.
+- The current limit is read from the instrument and displayed, but never
+  written by the CLI. The current setpoint prompt uses `CURRENT_SETPOINT_A`
+  (0.010) as its default. There is no `--on-time` option anymore.
+- `set_current_setpoint()` and `set_temperature()` read the existing value
+  first and skip the write when it already matches within tolerance.
 - **Do not send `SOUR2:FUNC:MODE`, `SOURce2:FUNCtion:MODE`, or any other TEC
   mode command, not even as a capability probe.** Firmware `1.0.6.380` times
-  out on it. The TEC mode must be verified on the front panel and confirmed
-  interactively.
+  out on it. The TEC mode must be verified on the front panel.
 - `--read` is read-only: it must not change outputs, modes, setpoints, or units. It lists the available USB devices, prompts for a selection, and prints current settings and measurements. Pass `--resource` to skip the prompt.
 - `--off` is a recovery command. It lists the available USB devices, prompts for a selection, switches **both** the laser and TEC outputs off, attempts both even if one fails, and is intended for use after a lost connection, Ctrl+C, closed terminal, or killed process. Pass `--resource` to skip the prompt.
 - `--read`, `--off`, and `--list` are mutually exclusive CLI actions.

@@ -330,7 +330,7 @@ def run(laser: ITC5225) -> None:
     setpoint_a = prompt_current_setpoint(limit_a)
     show_configuration(limit_a, setpoint_a)
 
-    if not confirm("Apply these settings and enable the laser? (Y/N): "):
+    if not confirm("Confirm these settings and enable the laser? (Y/N): "):
         print("Not confirmed; switching everything off.")
         return
 

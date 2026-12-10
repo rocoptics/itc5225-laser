@@ -276,6 +276,7 @@ class ITC5225:
     def enable_laser(self) -> None:
         """Switch the LDC output on and verify the reported state."""
         self.set_output(True, LDC_CHANNEL)
+        time.sleep(4) # wait out the laser start delay
         if not self.get_output(LDC_CHANNEL):
             raise ITC5225Error("LDC output did not switch on")
 

@@ -41,7 +41,8 @@ Layout:
      a current setpoint, rejecting any setpoint greater than that limit.
   9. Show the configuration and ask for confirmation. **N** switches both
      outputs off and exits; **Y** applies the current setpoint and enables
-     the laser.
+     the laser. Read `OUTPut1:DELay?`, wait that delay plus 1 s, then verify
+     the output state.
  10. Monitor the measured temperature and current every **5 s** until
      Ctrl+C, which switches both outputs off and exits.
 - Temperature is hardcoded to **25 °C**. The user explicitly said not to expose a temperature CLI parameter for now.

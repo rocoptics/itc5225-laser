@@ -31,7 +31,8 @@ DEFAULT_TEMPERATURE_TOLERANCE_C = 0.1  # 0.1 degC
 DEFAULT_TEMPERATURE_WINDOW_C = 0.5  # fallback if the TEC window is unavailable
 DEFAULT_TEMPERATURE_TIMEOUT_S = 180.0
 DEFAULT_TEMPERATURE_POLL_S = 0.5
-DEFAULT_OUTPUT_DELAY_MARGIN_S = 2.0
+DEFAULT_OUTPUT_DELAY_MARGIN_S = 5.0
+DEFAULT_OUTPUT_STATE_POLL_S = 0.5
 
 
 class ITC5225Error(RuntimeError):
@@ -279,16 +280,21 @@ class ITC5225:
         self._write(f"OUTPut{channel}:STATe {'ON' if state else 'OFF'}")
 
     def enable_laser(self) -> None:
-        """Switch the LDC output on and verify the reported state.
+        """Switch the LDC output on and wait until it reports ON.
 
         The instrument applies a configured switch-on delay before the output
-        becomes active.  Wait for that delay plus a margin before checking.
+        becomes active.  Poll the state so the caller can start timing as soon
+        as the laser is actually on, rather than always waiting a fixed margin.
         """
         delay_s = self.get_output_delay(LDC_CHANNEL)
         self.set_output(True, LDC_CHANNEL)
-        time.sleep(delay_s + DEFAULT_OUTPUT_DELAY_MARGIN_S)
-        if not self.get_output(LDC_CHANNEL):
-            raise ITC5225Error("LDC output did not switch on")
+        deadline = time.monotonic() + delay_s + DEFAULT_OUTPUT_DELAY_MARGIN_S
+        while True:
+            if self.get_output(LDC_CHANNEL):
+                return
+            if time.monotonic() >= deadline:
+                raise ITC5225Error("LDC output did not switch on")
+            time.sleep(DEFAULT_OUTPUT_STATE_POLL_S)
 
     def disable_laser(self) -> None:
         """Switch the LDC output off and verify the reported state."""

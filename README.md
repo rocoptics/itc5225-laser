@@ -271,7 +271,7 @@ The driver does not print anything; the CLI handles user-facing output.
 ## Safety notes
 
 - The laser output is enabled only after the current setpoint, TEC setpoint, and measured temperature have been verified. The current limit is read and displayed but is not changed by the program.
-- Before verifying that the laser output is on, the program reads the controller's switch-on delay (`OUTPut1:DELay?`) and waits that delay plus a safety margin.
+- The program reads the controller's switch-on delay (`OUTPut1:DELay?`) and polls `OUTPut1:STATe?` until the output reports ON. The laser on-time timer starts at that point, so the configured safety margin is not added to the requested on time.
 - A current setpoint greater than the configured current limit is rejected before anything is applied.
 - There is intentionally no current ramping. Setpoints are applied directly.
 - The TEC output is enabled before the laser output if it is not already on, and is left on during shutdown.

@@ -43,8 +43,9 @@ Layout:
      a laser on time in seconds.
   9. Show the configuration and ask for confirmation. **N** switches the
      laser off and exits; **Y** applies the current setpoint and enables
-     the laser. Read `OUTPut1:DELay?`, wait that delay plus a safety margin,
-     then verify the output state.
+     the laser. Read `OUTPut1:DELay?`, poll `OUTPut1:STATe?` until it reports
+     ON, and start the on-time timer only then. Use the delay plus a safety
+     margin as the polling timeout.
  10. Monitor the measured temperature and current every **2 s** for the
      requested on time. When the timer expires or Ctrl+C is pressed, switch
      the laser off and exit. The TEC output stays on.

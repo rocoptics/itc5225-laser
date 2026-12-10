@@ -81,6 +81,7 @@ Select a device [1-1] (empty to quit): 1
 Used device: Thorlabs,ITC5225,...,...
 Operating mode verified: CURR
 Temperature setpoint verified: 25.000 C
+The TEC operating mode is not read remotely. Verify the front panel shows Constant Temperature, then continue (Y/N): Y
 TEC output is ON.
 Waiting for the TEC to reach the temperature setpoint...
   TEC temperature: 24.750 C (target 25.000 +/- 0.500 C)
@@ -109,6 +110,8 @@ TEC output is OFF.
 ```
 
 Pressing Enter at a current prompt accepts the shown default. A setpoint greater than the limit is rejected and the values are asked again. Answering `N` at the confirmation prompt disables both outputs and exits without enabling the laser.
+
+The TEC operating mode is not queried or changed via SCPI on this firmware. Before enabling the TEC, the program asks you to verify on the front panel that the controller is in Constant Temperature mode. Answering `N` aborts and switches both outputs off.
 
 Both outputs are switched off when the program exits, including on Ctrl+C, an error, or a rejected configuration.
 
@@ -157,12 +160,13 @@ Current limit: 0.078000 A
 Current setpoint: 0.010000 A
 Measured LD current: 0.009900 A
 TEC output: ON
-TEC mode: TEMP
 Temperature unit: C
 TEC temperature window: 0.500 C
 Temperature setpoint: 25.000 C
 Measured temperature: 24.750 C
 ```
+
+The TEC operating mode is intentionally not queried: the tested firmware does not respond to the TEC mode command. Verify Constant Temperature mode on the front panel.
 
 If an individual value cannot be read, that field is printed as `<unavailable: ...>` and the remaining values are still shown.
 

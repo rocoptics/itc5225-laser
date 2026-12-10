@@ -119,7 +119,7 @@ def read_status(laser: ITC5225) -> None:
         "TEC output",
         lambda: "ON" if laser.get_output(TEC_CHANNEL) else "OFF",
     )
-    show("TEC mode", laser.get_temperature_mode)
+    print("TEC mode: <not queried; verify Constant Temperature on the front panel>")
 
     try:
         unit = laser.get_temperature_unit()
@@ -273,6 +273,7 @@ def prepare_temperature(laser: ITC5225) -> None:
 
     laser.enable_tec()
     print("TEC output is ON.")
+
     laser.assert_no_errors()
 
     last_report = 0.0
@@ -329,10 +330,6 @@ def run(laser: ITC5225) -> None:
     print(f"Used device: {laser.idn()}")
 
     prepare_temperature(laser)
-
-    time.sleep(60)
-
-    return
 
     limit_a, setpoint_a = prompt_currents()
     show_configuration(limit_a, setpoint_a)

@@ -29,9 +29,9 @@ Layout:
      number. If none are available, report it and exit.
   2. Switch laser output off.
   3. Select LDC constant-current mode and verify it.
-  4. Set TEC temperature unit to Celsius, TEC mode to constant-temperature,
-     and setpoint to **25 °C**.
-  5. Enable the TEC output and verify it is on.
+  4. Set the TEC temperature unit to Celsius and the setpoint to **25 °C**.
+  5. Ask the user to verify on the front panel that the TEC is in Constant
+     Temperature mode, then enable the TEC output and verify it is on.
   6. Wait until the measured TEC temperature is within the TEC temperature
      protection window of 25 °C. Fall back to a 0.5 °C window if the
      instrument window is unavailable or non-positive. Default timeout:
@@ -47,6 +47,10 @@ Layout:
 - Current values are prompted interactively; the constants `CURRENT_LIMIT_A`
   (0.078) and `CURRENT_SETPOINT_A` (0.010) are only prompt defaults. There is
   no `--on-time` option anymore.
+- **Do not send `SOUR2:FUNC:MODE`, `SOURce2:FUNCtion:MODE`, or any other TEC
+  mode command, not even as a capability probe.** Firmware `1.0.6.380` times
+  out on it. The TEC mode must be verified on the front panel and confirmed
+  interactively.
 - `--read` is read-only: it must not change outputs, modes, setpoints, or units. It lists the available USB devices, prompts for a selection, and prints current settings and measurements. Pass `--resource` to skip the prompt.
 - `--off` is a recovery command. It lists the available USB devices, prompts for a selection, switches **both** the laser and TEC outputs off, attempts both even if one fails, and is intended for use after a lost connection, Ctrl+C, closed terminal, or killed process. Pass `--resource` to skip the prompt.
 - `--read`, `--off`, and `--list` are mutually exclusive CLI actions.
@@ -71,7 +75,7 @@ Layout:
 - Measured TEC temperature: `MEASure2:TEMPerature?`
 - TEC temperature protection window: `SENSe2:TEMPerature:PROTection:WINDow?`
 - Output states: `OUTPut1:STATe?` / `OUTPut2:STATe?`
-- Modes: `SOURce1:FUNCtion:MODE?` / `SOURce2:FUNCtion:MODE?`
+- LDC mode: `SOURce1:FUNCtion:MODE?`
 - Temperature unit: `UNIT2:TEMP?`
 
 ## Implementation conventions

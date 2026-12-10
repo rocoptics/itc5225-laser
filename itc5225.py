@@ -1,7 +1,8 @@
 """Reusable SCPI control for the Thorlabs ITC5225 laser diode controller.
 
-Only the LDC (laser diode controller) channel is used here.  The command names
-follow the ITC5225 SCPI Programmer's Reference V1.1.116.
+The LDC (laser diode controller) and TEC (thermoelectric controller) channels
+are used here.  The command names follow the ITC5225 SCPI Programmer's
+Reference V1.1.116.
 
 Typical use::
 
@@ -203,25 +204,16 @@ class ITC5225:
             time.sleep(poll_s)
             measured = self.measure_temperature()
 
-    def get_temperature_mode(self) -> str:
-        return self._query(f"SOURce{TEC_CHANNEL}:FUNCtion:MODE?").strip().upper()
-
-    def set_temperature_mode(self) -> str:
-        """Select and verify constant-temperature mode on the TEC channel."""
-        self._write(f"SOURce{TEC_CHANNEL}:FUNCtion:MODE TEMPerature")
-        mode = self.get_temperature_mode()
-        if not mode.startswith("TEMP"):
-            raise ITC5225Error(
-                f"Could not select TEC temperature mode (read back {mode!r})"
-            )
-        return mode
-
     def set_temperature(
         self, celsius: float, tolerance: float = DEFAULT_TEMPERATURE_TOLERANCE_C
     ) -> float:
         """Set and read back the TEC temperature setpoint in degrees Celsius.
 
         The temperature unit is set to Celsius so the value is unambiguous.
+        The TEC operating mode is not queried or changed by this method;
+        verify that the controller is in Constant Temperature mode before
+        enabling the TEC output.
+
         The TEC output state is not changed by this method.
         """
         self._write(f"UNIT{TEC_CHANNEL}:TEMP C")
@@ -231,7 +223,6 @@ class ITC5225:
                 f"Could not select Celsius as the temperature unit (read back {unit!r})"
             )
 
-        self.set_temperature_mode()
         self._write(f"SOURce{TEC_CHANNEL}:TEMPerature {celsius:.3f}")
         measured = self.get_temperature_setpoint()
         validate_readback("temperature setpoint", celsius, measured, tolerance)

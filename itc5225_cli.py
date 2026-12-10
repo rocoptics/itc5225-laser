@@ -9,10 +9,10 @@ Sequence:
   3. Show the current limit without changing it, then ask for a current
      setpoint that does not exceed that limit.
   4. Show the configuration and ask for confirmation. Answering "N" switches
-     the outputs off and exits. Answering "Y" applies the current setpoint and
+     the laser off and exits. Answering "Y" applies the current setpoint and
      enables the laser output.
   5. Monitor the measured temperature and current every 5 s until Ctrl+C,
-     which switches the laser and TEC outputs off and exits.
+     which switches the laser off and exits. The TEC output is left on.
 
 Run ``python3 itc5225_cli.py --list`` to show the USB VISA resources.
 Run ``python3 itc5225_cli.py --read`` to list the USB VISA resources, select
@@ -91,6 +91,12 @@ def switch_off(laser: ITC5225) -> None:
             print(f"{label} output is OFF.")
     if errors:
         raise ITC5225Error("; ".join(errors))
+
+
+def switch_laser_off(laser: ITC5225) -> None:
+    """Switch only the laser output off, leaving the TEC output untouched."""
+    laser.disable_laser()
+    print("Laser output is OFF.")
 
 
 def read_status(laser: ITC5225) -> None:
@@ -425,7 +431,7 @@ def main() -> int:
         if laser is not None:
             try:
                 try:
-                    switch_off(laser)
+                    switch_laser_off(laser)
                 except Exception as exc:
                     print(f"WARNING: {exc}", file=sys.stderr)
                     exit_code = 1

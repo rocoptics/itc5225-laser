@@ -30,8 +30,9 @@ Layout:
   2. Switch laser output off.
   3. Select LDC constant-current mode and verify it.
   4. Set the TEC temperature unit to Celsius and the setpoint to **25 °C**.
-  5. Verify on the front panel that the TEC is in Constant Temperature mode,
-     then enable the TEC output and verify it is on.
+  5. Verify on the front panel that the TEC is in Constant Temperature mode.
+     If the TEC output is off, enable it and verify it is on; if it is
+     already on, leave it on.
   6. Wait until the measured TEC temperature is within the TEC temperature
      protection window of 25 °C. Fall back to a 0.5 °C window if the
      instrument window is unavailable or non-positive. Default timeout:
@@ -39,12 +40,12 @@ Layout:
   7. Verify no SCPI errors and that the TEC output is still on.
   8. Read and display the current limit without changing it, then prompt for
      a current setpoint, rejecting any setpoint greater than that limit.
-  9. Show the configuration and ask for confirmation. **N** switches both
-     outputs off and exits; **Y** applies the current setpoint and enables
-     the laser. Read `OUTPut1:DELay?`, wait that delay plus 1 s, then verify
-     the output state.
+  9. Show the configuration and ask for confirmation. **N** switches the
+     laser off and exits; **Y** applies the current setpoint and enables
+     the laser. Read `OUTPut1:DELay?`, wait that delay plus a safety margin,
+     then verify the output state.
  10. Monitor the measured temperature and current every **5 s** until
-     Ctrl+C, which switches both outputs off and exits.
+     Ctrl+C, which switches the laser off and exits. The TEC output stays on.
 - Temperature is hardcoded to **25 °C**. The user explicitly said not to expose a temperature CLI parameter for now.
 - The current limit is read from the instrument and displayed, but never
   written by the CLI. The current setpoint prompt uses `CURRENT_SETPOINT_A`
@@ -58,7 +59,8 @@ Layout:
 - `--off` is a recovery command. It lists the available USB devices, prompts for a selection, switches **both** the laser and TEC outputs off, attempts both even if one fails, and is intended for use after a lost connection, Ctrl+C, closed terminal, or killed process. Pass `--resource` to skip the prompt.
 - `--read`, `--off`, and `--list` are mutually exclusive CLI actions.
 - The laser output is enabled only after settings are verified and the temperature is within the accepted range.
-- Always disable both outputs in shutdown paths. Ctrl+C already runs the `finally` block; `--off` covers cases where that did not run.
+- Normal shutdown disables **only the laser output**. The TEC output is left on, even on Ctrl+C or an error.
+- `--off` is the only action that disables both outputs. Use it after a lost connection, a closed terminal, a killed process, or when the TEC must be switched off.
 
 ## Validation and error handling
 

@@ -5,12 +5,12 @@ Python/PyVISA control for a Thorlabs ITC5225 laser current and temperature contr
 The program runs an interactive workflow:
 
 1. Lists the available USB VISA resources and asks which device to use.
-2. Sets and verifies a **25 °C** TEC temperature setpoint, enables the TEC output, and waits until the measured temperature is within the TEC temperature protection window.
+2. Leaves the TEC output on if it is already enabled, otherwise turns it on. Sets and verifies a **25 °C** TEC temperature setpoint and waits until the measured temperature is within the TEC temperature protection window.
 3. Shows the configured **current limit without changing it**, then asks for a **current setpoint** that does not exceed that limit.
 4. Shows the configuration and asks for confirmation:
-   - **N** switches the laser and TEC outputs off and exits.
+   - **N** switches the laser off and exits. The TEC output is left on.
    - **Y** applies the current setpoint and enables the laser. The current limit is not changed.
-5. Monitors the measured temperature and current every **5 s** until **Ctrl+C**, which switches the laser and TEC outputs off and exits.
+5. Monitors the measured temperature and current every **5 s** until **Ctrl+C**, which switches the laser off and exits. The TEC output is left on.
 
 Current is set directly; there is no current ramp-up or ramp-down.
 
@@ -104,14 +104,15 @@ Monitoring every 5 s. Press Ctrl+C to stop.
 ^C
 Ctrl+C received. Shutting down...
 Laser output is OFF.
-TEC output is OFF.
 ```
+
+The TEC output remains on after the program exits. Use `--off` to switch both outputs off.
 
 Pressing Enter at the current setpoint prompt accepts the shown default. A setpoint greater than the configured current limit is rejected and the setpoint is asked again. The current setpoint is not written if the instrument already reports the same value.
 
 The TEC operating mode is not queried or changed via SCPI on this firmware. Verify Constant Temperature mode on the front panel.
 
-Both outputs are switched off when the program exits, including on Ctrl+C, an error, or a rejected configuration.
+The laser output is switched off when the program exits, including on Ctrl+C, an error, or a rejected configuration. The TEC output is left on; `--off` switches both outputs off.
 
 Use `--resource` to skip the interactive device selection:
 
@@ -212,7 +213,7 @@ Defaults:
 - Poll interval: **0.5 s**
 - Progress report interval: **2 s**
 
-If the temperature does not settle within the timeout, the program raises an error and the shutdown block turns both outputs off.
+If the temperature does not settle within the timeout, the program raises an error and the shutdown block turns the laser output off. The TEC output is left on.
 
 ## Monitoring
 
@@ -259,7 +260,6 @@ try:
     # ... use the laser ...
 finally:
     laser.disable_laser()
-    laser.disable_tec()
     laser.close()
 ```
 
@@ -268,11 +268,11 @@ The driver does not print anything; the CLI handles user-facing output.
 ## Safety notes
 
 - The laser output is enabled only after the current setpoint, TEC setpoint, and measured temperature have been verified. The current limit is read and displayed but is not changed by the program.
-- Before verifying that the laser output is on, the program reads the controller's switch-on delay (`OUTPut1:DELay?`) and waits that delay plus **1 s**.
+- Before verifying that the laser output is on, the program reads the controller's switch-on delay (`OUTPut1:DELay?`) and waits that delay plus a safety margin.
 - A current setpoint greater than the configured current limit is rejected before anything is applied.
 - There is intentionally no current ramping. Setpoints are applied directly.
-- The TEC output is enabled before the laser output and switched off during shutdown.
-- Both outputs are switched off in the `finally` path, including on Ctrl+C.
+- The TEC output is enabled before the laser output if it is not already on, and is left on during shutdown.
+- Only the laser output is switched off in the normal `finally` path, including on Ctrl+C. Use `--off` to switch both outputs off.
 - If the process was killed or the terminal closed before cleanup, use `--off`.
 - Do not leave a laser unattended without appropriate hardware interlocks and safety measures.
 
@@ -318,4 +318,4 @@ The code has been exercised with mock instruments and a simulated PyVISA TCP tra
 - USB permissions and backend selection,
 - command acceptance and read-back resolution,
 - TEC protection-window behavior and settling time,
-- correct shutdown of both outputs.
+- correct shutdown of the laser output, TEC retention, and explicit `--off` shutdown of both outputs.

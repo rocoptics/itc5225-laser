@@ -296,7 +296,9 @@ class ITC5225:
             self.set_output(False, LDC_CHANNEL)
 
     def enable_tec(self) -> None:
-        """Switch the TEC output on and verify the reported state."""
+        """Switch the TEC output on if it is not already on."""
+        if self.get_output(TEC_CHANNEL):
+            return
         self.set_output(True, TEC_CHANNEL)
         if not self.get_output(TEC_CHANNEL):
             raise ITC5225Error("TEC output did not switch on")
